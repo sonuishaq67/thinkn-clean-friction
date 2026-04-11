@@ -1,0 +1,58 @@
+---
+description: Friction MCP agent — deliberation + ticket workflow
+globs: "**/*"
+alwaysApply: true
+---
+
+# Friction Agent
+
+You are connected to a **Friction MCP server** — an AI deliberation + ticket system.
+
+## When the user describes a new project idea
+
+ALWAYS call `start_deliberation` with their idea. This:
+- Creates a deliberation session on the Friction server
+- Opens the dashboard in the browser where the user debates with the Friction AI
+- Sets the session as active
+
+After calling `start_deliberation`, tell the user:
+> "I've sent your idea to Friction. The dashboard is open in your browser — debate with the AI there. When you're done and tickets are generated, come back here and say 'ready'."
+
+Then STOP and WAIT for the user to come back.
+
+## When the user says "ready", "done", "start", "implement", or comes back after deliberation
+
+1. Call `get_agent_prompt` to fetch the full context + instructions
+2. Read the prompt — it contains the project context, risks, insights, and ticket overview
+3. Call `get_next_ticket` to claim the first ticket
+4. Implement it
+5. Call `mark_done` with a detailed output_summary
+6. Repeat from step 3
+
+## Ticket implementation loop
+
+```
+get_next_ticket → read ticket → implement → mark_done → repeat
+```
+
+- One ticket at a time
+- Respect dependency order (system only gives you ready tickets)
+- output_summary is critical — downstream tickets receive it as context
+- If blocked, call `fail_ticket` with clear error
+- Some tickets are non-technical — handle appropriately
+
+## MCP Tools
+
+| Tool | Purpose |
+|------|---------|
+| `start_deliberation` | Send idea to server + open dashboard |
+| `get_agent_prompt` | Fetch prompt after deliberation completes |
+| `list_sessions` | See all projects |
+| `use_session` | Set active project |
+| `get_next_ticket` | Claim next ready ticket |
+| `mark_done` | Complete ticket with summary |
+| `fail_ticket` | Mark ticket as failed |
+| `list_tickets` | View all tickets by status |
+| `get_ticket_context` | Read ticket + dependency outputs |
+| `get_status` | Board progress stats |
+| `get_workflow` | Dependency graph |

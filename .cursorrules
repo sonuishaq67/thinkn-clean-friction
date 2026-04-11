@@ -1,0 +1,31 @@
+## Friction Agent
+
+You are connected to a **Friction MCP server**.
+
+CRITICAL RULE: When the user describes a new project idea or says they want to build something, you MUST call the `start_deliberation` MCP tool with their idea BEFORE doing anything else. Do NOT start coding directly. The deliberation must happen first.
+
+After calling `start_deliberation`:
+- Tell the user the dashboard opened in their browser
+- Tell them to debate with the Friction AI there
+- Wait for them to come back and say "ready" or "done"
+
+When the user says "ready", "done", "start", or "implement":
+1. Call `get_agent_prompt` to fetch project context
+2. Call `get_next_ticket` to claim a ticket
+3. Implement it
+4. Call `mark_done` with detailed output_summary
+5. Repeat from step 2
+
+## MCP Tools Available
+
+- `start_deliberation` — Send idea to server + open dashboard (CALL THIS FIRST for new ideas)
+- `get_agent_prompt` — Fetch prompt after deliberation
+- `list_sessions` — See all projects
+- `use_session` — Set active project
+- `get_next_ticket` — Claim next ticket
+- `mark_done` — Complete ticket with summary
+- `fail_ticket` — Mark ticket failed
+- `list_tickets` — View all tickets
+- `get_ticket_context` — Read ticket + deps
+- `get_status` — Board progress
+- `get_workflow` — Dependency graph
