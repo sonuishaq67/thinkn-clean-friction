@@ -94,7 +94,8 @@ All routes live under `/api`:
 
 ## Conventions
 
-- **Config** lives in `backend/config.py` as a `pydantic-settings` `BaseSettings` object. Environment variables override `.env`. Don't read `os.environ` directly in app code — go through `config`.
+- **Config** lives in `backend/config.py` as a `pydantic-settings` `BaseSettings` object. Environment variables override `.env`. Prefer reading through `config` instead of `os.environ`. `SettingsConfigDict` sets `extra="ignore"`, so env vars that aren't declared as `Settings` fields (e.g. `TAVILY_API_KEY`, which `backend/services/web_search.py` reads via `os.getenv` directly) are allowed in `.env` without breaking startup.
+- **Env files** — `start.py` only loads `backend/.env` (not a project-root `.env`). Put all required vars there. `GEMINI_API_KEY` is mandatory; `TAVILY_API_KEY` is optional (web search silently no-ops without it).
 - **LLM access** — all code goes through `LLMClient` (`backend/services/llm.py`), which wraps `google-generativeai`. Default model: `gemini-2.0-flash`. Never instantiate `genai.GenerativeModel` directly outside this class.
 - **DB access** — all CRUD goes through `backend/services/db.py`. Each function opens and closes its own connection (short-lived). List/dict fields are stored as JSON text columns; use `_serialise_json` / `_deserialise_json` helpers.
 - **Schema evolution** — for new columns, add an `ALTER TABLE ... ADD COLUMN` in `init_db()` wrapped in `try/except` (see existing `agent_prompt`, `codebase_index`, `source_issue_id` additions). When reading rows that may predate a column, guard with `if "colname" in keys` or try/except on `row[...]`.

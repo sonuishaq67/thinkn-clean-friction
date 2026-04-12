@@ -3,6 +3,7 @@ import { Send, CheckCircle, Loader2, Sparkles } from 'lucide-react';
 import { useFrictionStore } from '@/store/useFrictionStore';
 import { MessageBubble } from './MessageBubble';
 import { ConfidenceSlider } from './ConfidenceSlider';
+import { BeliefsPanel } from '@/components/Beliefs/BeliefsPanel';
 
 export function DeliberationChat() {
   const {
@@ -67,6 +68,9 @@ export function DeliberationChat() {
         )}
         <div ref={bottomRef} />
       </div>
+
+      {/* Belief layer — clarity, beliefs, gaps, moves (thinkn.ai) */}
+      <BeliefsPanel />
 
       {/* Confidence slider */}
       {showConfidence && (

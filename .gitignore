@@ -1,5 +1,5 @@
 # Local/dev files that should not be committed
-backend/.env
+*.env
 
 # Node dependencies / build artifacts
 node_modules/

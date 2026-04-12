@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import { api } from '@/lib/api';
+import {
+  beliefsLayer,
+  type BeliefContext,
+  type BeliefDelta,
+} from '@/lib/beliefs';
 import type {
   BoardStats,
   CodebaseAnalysis,
@@ -39,6 +44,12 @@ interface FrictionState {
   selectedIssueIds: string[];
   isGeneratingIssueTickets: boolean;
 
+  // Belief layer state (thinkn.ai/dev — `beliefs` SDK)
+  beliefsEnabled: boolean;
+  beliefsContext: BeliefContext | null;
+  beliefsDelta: BeliefDelta | null;
+  beliefsBusy: boolean;
+
   // Actions
   createSession: (idea: string) => Promise<void>;
   sendMessage: (content: string, confidenceScores?: Record<string, number>) => Promise<void>;
@@ -71,6 +82,10 @@ interface FrictionState {
   toggleTicketComplete: (id: string) => Promise<void>;
   toggleIssueGroupActive: (sourceIssueId: string) => Promise<void>;
   setShowAgentPrompt: (show: boolean) => void;
+
+  // Belief layer actions
+  refreshBeliefsContext: (input?: string) => Promise<void>;
+  ingestBeliefObservation: (text: string, source?: string) => Promise<void>;
 }
 
 export const useFrictionStore = create<FrictionState>((set, get) => ({
@@ -99,6 +114,12 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
   selectedIssueIds: [],
   isGeneratingIssueTickets: false,
 
+  // Belief layer state
+  beliefsEnabled: beliefsLayer.enabled,
+  beliefsContext: null,
+  beliefsDelta: null,
+  beliefsBusy: false,
+
   createSession: async (idea: string) => {
     set({ isDeliberating: true });
     try {
@@ -111,8 +132,31 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
         activeView: 'deliberation',
         tickets: [],
         workflow: null,
+        beliefsContext: null,
+        beliefsDelta: null,
       });
       get().loadSessions();
+
+      // Seed the belief layer with the user's idea + Friction's opening salvo.
+      if (beliefsLayer.enabled) {
+        set({ beliefsBusy: true });
+        try {
+          await beliefsLayer.after(session.id, `Idea: ${idea}`, 'user-idea');
+          const opener = session.messages.find((m) => m.role === 'friction');
+          if (opener?.content) {
+            const delta = await beliefsLayer.after(
+              session.id,
+              opener.content,
+              'friction-opener',
+            );
+            if (delta) set({ beliefsDelta: delta });
+          }
+          const ctx = await beliefsLayer.before(session.id, idea);
+          if (ctx) set({ beliefsContext: ctx });
+        } finally {
+          set({ beliefsBusy: false });
+        }
+      }
     } catch (e) {
       set({ isDeliberating: false });
       throw e;
@@ -135,9 +179,44 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
     };
     set({ messages: [...messages, userMsg], isSending: true });
 
+    // Fold the user's reply into the belief world *before* calling the API —
+    // this refreshes clarity/gaps for the panel while the model thinks.
+    if (beliefsLayer.enabled) {
+      void (async () => {
+        set({ beliefsBusy: true });
+        try {
+          const userDelta = await beliefsLayer.after(
+            activeSessionId,
+            content,
+            'user-reply',
+          );
+          if (userDelta) set({ beliefsDelta: userDelta });
+          const ctx = await beliefsLayer.before(activeSessionId, content);
+          if (ctx) set({ beliefsContext: ctx });
+        } finally {
+          set({ beliefsBusy: false });
+        }
+      })();
+    }
+
     try {
       const aiMsg = await api.sendMessage(activeSessionId, content, confidenceScores);
       set((s) => ({ messages: [...s.messages, aiMsg], isSending: false }));
+
+      // And fold Friction's response in too.
+      if (beliefsLayer.enabled && aiMsg?.content) {
+        set({ beliefsBusy: true });
+        try {
+          const aiDelta = await beliefsLayer.after(
+            activeSessionId,
+            aiMsg.content,
+            'friction-response',
+          );
+          if (aiDelta) set({ beliefsDelta: aiDelta });
+        } finally {
+          set({ beliefsBusy: false });
+        }
+      }
     } catch (e) {
       set({ isSending: false });
       throw e;
@@ -171,6 +250,8 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
       activeSessionId: id,
       activeSession: session,
       messages: session.messages,
+      beliefsContext: null,
+      beliefsDelta: null,
     });
     if (session.status === 'completed') {
       get().loadTickets();
@@ -180,6 +261,10 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
     // Load codebase analysis if linked
     if (session.codebase_id) {
       get().loadCodebaseAnalysis();
+    }
+    // Pull the latest belief context for this session from thinkn.ai.
+    if (beliefsLayer.enabled) {
+      get().refreshBeliefsContext();
     }
   },
 
@@ -424,6 +509,34 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
   },
 
   setShowAgentPrompt: (show: boolean) => set({ showAgentPrompt: show }),
+
+  // --------------------------------------------------------------------
+  // Belief layer (thinkn.ai/dev)
+  // --------------------------------------------------------------------
+
+  refreshBeliefsContext: async (input?: string) => {
+    const { activeSessionId } = get();
+    if (!activeSessionId || !beliefsLayer.enabled) return;
+    set({ beliefsBusy: true });
+    try {
+      const ctx = await beliefsLayer.before(activeSessionId, input);
+      if (ctx) set({ beliefsContext: ctx });
+    } finally {
+      set({ beliefsBusy: false });
+    }
+  },
+
+  ingestBeliefObservation: async (text: string, source?: string) => {
+    const { activeSessionId } = get();
+    if (!activeSessionId || !beliefsLayer.enabled || !text) return;
+    set({ beliefsBusy: true });
+    try {
+      const delta = await beliefsLayer.after(activeSessionId, text, source);
+      if (delta) set({ beliefsDelta: delta });
+    } finally {
+      set({ beliefsBusy: false });
+    }
+  },
 
   toggleTicketComplete: async (id: string) => {
     const { tickets } = get();
