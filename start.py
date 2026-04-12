@@ -36,7 +36,6 @@ def install_frontend():
             ["npm", "install"],
             cwd=str(FRONTEND_DIR),
             check=True,
-            shell=True,
         )
 
 
@@ -63,7 +62,6 @@ def build_frontend():
             ["npm", "run", "build"],
             cwd=str(FRONTEND_DIR),
             check=True,
-            shell=True,
         )
         print("[friction] Frontend built successfully.")
     else:

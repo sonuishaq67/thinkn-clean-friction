@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, FolderGit2, MessageSquare, CheckCircle2, Archive, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, FolderGit2, MessageSquare, CheckCircle2, Archive, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { useFrictionStore } from '@/store/useFrictionStore';
 import { cn } from '@/lib/utils';
 
@@ -12,10 +12,12 @@ export function Sidebar() {
     setShowImportModal,
     sidebarCollapsed,
     toggleSidebar,
+    clearAll,
   } = useFrictionStore();
 
   const [newIdea, setNewIdea] = useState('');
   const [showInput, setShowInput] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const handleCreate = async () => {
     if (!newIdea.trim()) return;
@@ -127,6 +129,39 @@ export function Sidebar() {
             </div>
           </button>
         ))}
+      </div>
+
+      <div className="p-3 border-t border-friction-border">
+        {confirmClear ? (
+          <div className="space-y-2">
+            <p className="text-xs text-friction-red text-center">Clear all sessions & data?</p>
+            <div className="flex gap-2">
+              <button
+                onClick={async () => {
+                  await clearAll();
+                  setConfirmClear(false);
+                }}
+                className="flex-1 py-1.5 text-xs font-medium rounded-md bg-friction-red/20 text-friction-red hover:bg-friction-red/30 transition-colors"
+              >
+                Confirm
+              </button>
+              <button
+                onClick={() => setConfirmClear(false)}
+                className="flex-1 py-1.5 text-xs rounded-md text-gray-400 hover:text-gray-200 hover:bg-friction-surface transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setConfirmClear(true)}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-gray-500 hover:bg-friction-red/10 hover:text-friction-red transition-colors text-sm"
+          >
+            <Trash2 className="w-4 h-4" />
+            Clear All Data
+          </button>
+        )}
       </div>
     </aside>
     </>

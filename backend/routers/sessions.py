@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from backend.models.events import EventType, WSEvent
 from backend.models.session import DeliberationSession, MessageRole, SessionMessage
-from backend.services.db import save_session, get_session, list_sessions, update_session
+from backend.services.db import save_session, get_session, list_sessions, update_session, clear_all
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +44,21 @@ class InjectCodebaseRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
+
+@router.delete("/")
+async def clear_all_sessions(request: Request):
+    """Delete all sessions, tickets, and analyses from the database and clear in-memory state."""
+    engine = request.app.state.engine
+    manager = request.app.state.manager
+
+    await clear_all()
+
+    # Clear in-memory caches
+    engine._states.clear()
+    manager._tickets.clear()
+
+    return {"cleared": True}
 
 
 @router.post("/", response_model=DeliberationSession)

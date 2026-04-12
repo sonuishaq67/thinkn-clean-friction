@@ -34,8 +34,13 @@ function patch<T>(path: string, body: unknown) {
   return request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
+function del<T>(path: string) {
+  return request<T>(path, { method: 'DELETE' });
+}
+
 export const api = {
   // Sessions
+  clearAll: () => del<{ cleared: boolean }>('/sessions/'),
   createSession: (idea: string, codebaseId?: string) =>
     post<DeliberationSession>('/sessions/', { idea, codebase_id: codebaseId }),
   listSessions: () => get<DeliberationSession[]>('/sessions/'),

@@ -86,6 +86,9 @@ interface FrictionState {
   // Belief layer actions
   refreshBeliefsContext: (input?: string) => Promise<void>;
   ingestBeliefObservation: (text: string, source?: string) => Promise<void>;
+
+  // Admin
+  clearAll: () => Promise<void>;
 }
 
 export const useFrictionStore = create<FrictionState>((set, get) => ({
@@ -590,5 +593,28 @@ export const useFrictionStore = create<FrictionState>((set, get) => ({
     } catch (e) {
       console.error('Failed to toggle issue group', e);
     }
+  },
+
+  clearAll: async () => {
+    await api.clearAll();
+    set({
+      sessions: [],
+      activeSessionId: null,
+      activeSession: null,
+      messages: [],
+      tickets: [],
+      selectedTicketId: null,
+      workflow: null,
+      architectureGraph: null,
+      codebaseAnalysis: null,
+      boardStats: null,
+      githubIssues: [],
+      selectedIssueIds: [],
+      events: [],
+      beliefsContext: null,
+      beliefsDelta: null,
+      activeView: 'deliberation',
+      showAgentPrompt: false,
+    });
   },
 }));

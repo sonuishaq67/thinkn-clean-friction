@@ -175,6 +175,23 @@ async def init_db() -> None:
 # ---------------------------------------------------------------------------
 
 
+async def clear_all() -> None:
+    """Delete all data from every table."""
+    db = await _get_db()
+    try:
+        await db.executescript(
+            """
+            DELETE FROM github_issues;
+            DELETE FROM tickets;
+            DELETE FROM codebase_analyses;
+            DELETE FROM sessions;
+            """
+        )
+        await db.commit()
+    finally:
+        await db.close()
+
+
 async def save_session(session: DeliberationSession) -> DeliberationSession:
     """Insert or replace a full session row."""
     db = await _get_db()
